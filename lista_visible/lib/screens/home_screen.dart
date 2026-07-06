@@ -14,7 +14,6 @@ class HomeScreen extends StatelessWidget {
         capital: "Buenos Aires",
         poblacion: 47000000,
         superficie: 2780400,
-        rankingFifa: 1,
       ),
       Country(
         name: "Brasil",
@@ -22,7 +21,6 @@ class HomeScreen extends StatelessWidget {
         capital: "Brasilia",
         poblacion: 212000000,
         superficie: 8515767,
-        rankingFifa: 5,
       ),
       Country(
         name: "Chile",
@@ -30,7 +28,6 @@ class HomeScreen extends StatelessWidget {
         capital: "Santiago",
         poblacion: 19600000,
         superficie: 756102,
-        rankingFifa: 20,
       ),
       Country(
         name: "Uruguay",
@@ -38,7 +35,6 @@ class HomeScreen extends StatelessWidget {
         capital: "Montevideo",
         poblacion: 3500000,
         superficie: 176215,
-        rankingFifa: 13,
       ),
       Country(
         name: "Paraguay",
@@ -46,7 +42,6 @@ class HomeScreen extends StatelessWidget {
         capital: "Asunción",
         poblacion: 6800000,
         superficie: 406752,
-        rankingFifa: 48,
       ),
       Country(
         name: "Bolivia",
@@ -54,7 +49,6 @@ class HomeScreen extends StatelessWidget {
         capital: "La Paz",
         poblacion: 12400000,
         superficie: 1098581,
-        rankingFifa: 80,
       ),
       Country(
         name: "Perú",
@@ -62,7 +56,6 @@ class HomeScreen extends StatelessWidget {
         capital: "Lima",
         poblacion: 34000000,
         superficie: 1285216,
-        rankingFifa: 42,
       ),
       Country(
         name: "Ecuador",
@@ -70,7 +63,6 @@ class HomeScreen extends StatelessWidget {
         capital: "Quito",
         poblacion: 18000000,
         superficie: 256370,
-        rankingFifa: 24,
       ),
       Country(
         name: "Colombia",
@@ -78,7 +70,6 @@ class HomeScreen extends StatelessWidget {
         capital: "Bogotá",
         poblacion: 53000000,
         superficie: 1141748,
-        rankingFifa: 14,
       ),
       Country(
         name: "Venezuela",
@@ -86,7 +77,6 @@ class HomeScreen extends StatelessWidget {
         capital: "Caracas",
         poblacion: 28000000,
         superficie: 916445,
-        rankingFifa: 47,
       ),
       Country(
         name: "Guyana",
@@ -94,7 +84,6 @@ class HomeScreen extends StatelessWidget {
         capital: "Georgetown",
         poblacion: 820000,
         superficie: 214969,
-        rankingFifa: 154,
       ),
       Country(
         name: "Surinam",
@@ -102,7 +91,6 @@ class HomeScreen extends StatelessWidget {
         capital: "Paramaribo",
         poblacion: 630000,
         superficie: 163820,
-        rankingFifa: 137,
       ),
     ];
 

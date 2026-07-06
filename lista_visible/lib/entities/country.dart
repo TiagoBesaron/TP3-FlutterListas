@@ -4,7 +4,6 @@ class Country {
   String capital;
   int poblacion;
   int superficie;
-  int rankingFifa;
 
   Country({
     required this.name,
@@ -12,6 +11,5 @@ class Country {
     required this.capital,
     required this.superficie,
     required this.poblacion,
-    required this.rankingFifa,
   });
 }

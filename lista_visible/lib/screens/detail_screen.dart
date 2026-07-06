@@ -56,12 +56,6 @@ class DetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 15),
 
-                  Text(
-                    "Ranking FIFA: ${country.rankingFifa}",
-                    style: const TextStyle(
-                      fontSize: 20,
-                    ),
-                  ),
                 ],
               ),
             ),
