@@ -1,48 +1,49 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../entities/user.dart';
 
-class LoginScreen extends StatefulWidget {
+import '../providers/auth_provider.dart';
+
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() =>
+      _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
+  final TextEditingController emailController =
+      TextEditingController();
 
-  final TextEditingController emailController = TextEditingController();
-  final TextEditingController passwordController = TextEditingController();
-
-  final List<User> users = [
-    User(email: 'tiago@gmail.com', password: 'tiago123'), 
-    User(email: 'arg@gmail.com', password: 'argentina123'),
-    User(email: 'br@gmail.com', password: 'brasil123'),
-    User(email: 'ch@gmail.com', password: 'chile123'),
-    User(email: 'py@gmail.com', password: 'paraguay123'),
-    User(email: 'uy@gmail.com', password: 'uruguay123'),
-    User(email: 'bo@gmail.com', password: 'bolivia123'),
-    User(email: 'ec@gmail.com', password: 'ecuador123'),
-    User(email: 'co@gmail.com', password: 'colombia123'),
-    User(email: 'vn@gmail.com', password: 'venezuela123'),
-    User(email: 'pe@gmail.com', password: 'peru123'),
-    User(email: 'gy@gmail.com', password: 'guyana123'),
-    User(email: 'su@gmail.com', password: 'surinam123'),
-  ];
+  final TextEditingController passwordController =
+      TextEditingController();
 
   void login() {
-    String email = emailController.text;
-    String password = passwordController.text;
+    final email = emailController.text.trim();
+    final password = passwordController.text;
 
-    bool existe = users.any(
-      (user) => user.email == email && user.password == password
-    );
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Completá todos los campos'),
+        ),
+      );
+      return;
+    }
 
-    if (existe) {
+    final correcto = ref.read(authProvider.notifier).login(
+          email,
+          password,
+        );
+
+    if (correcto) {
       context.go('/home');
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Datos incorrectos')),
+        const SnackBar(
+          content: Text('Email o contraseña incorrectos'),
+        ),
       );
     }
   }
@@ -51,21 +52,24 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(25),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-
               const Text(
                 'Bienvenido',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
 
               const SizedBox(height: 30),
 
               TextField(
                 controller: emailController,
+                keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
                   labelText: 'Email',
                   prefixIcon: Icon(Icons.email),
@@ -90,6 +94,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: ElevatedButton(
                   onPressed: login,
                   child: const Text('Ingresar'),
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              TextButton(
+                onPressed: () {
+                  context.push('/register');
+                },
+                child: const Text(
+                  '¿No tenés una cuenta? Registrate',
                 ),
               ),
             ],

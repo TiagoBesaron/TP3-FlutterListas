@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'core/router/app_router.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(
+    const ProviderScope(
+      child: MyApp(),
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -16,14 +22,18 @@ class MyApp extends StatelessWidget {
 
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.blue,
+        ),
 
         appBarTheme: const AppBarTheme(
           centerTitle: true,
           elevation: 0,
         ),
 
-        inputDecorationTheme: const InputDecorationTheme(
+        inputDecorationTheme:
+            const InputDecorationTheme(
           border: OutlineInputBorder(),
         ),
       ),
