@@ -1,0 +1,1225 @@
+﻿=== pubspec.yaml ===
+name: lista_visible
+description: "A new Flutter project."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.11.5
+
+dependencies:
+  cloud_firestore: ^7.2.0
+  firebase_auth: ^7.1.0
+  firebase_core: ^5.2.0
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.3.2
+  go_router: ^17.3.0
+  riverpod: ^3.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+=== C:\Users\Diego\Documents\GitHub\TP3-FlutterListas\lista_visible\lib\main.dart ===
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'core/router/app_router.dart';
+import 'firebase_options.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  runApp(
+    const ProviderScope(
+      child: MyApp(),
+    ),
+  );
+}
+
+class MyApp extends ConsumerWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(appRouterProvider);
+
+    return MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      routerConfig: router,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.blue,
+        ),
+        appBarTheme: const AppBarTheme(
+          centerTitle: true,
+          elevation: 0,
+        ),
+        inputDecorationTheme: const InputDecorationTheme(
+          border: OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
+}
+
+=== C:\Users\Diego\Documents\GitHub\TP3-FlutterListas\lista_visible\lib\core\router\app_router.dart ===
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../entities/country.dart';
+import '../../providers/auth_provider.dart';
+import '../../screens/add_country_screen.dart';
+import '../../screens/detail_screen.dart';
+import '../../screens/edit_country_screen.dart';
+import '../../screens/home_screen.dart';
+import '../../screens/login_screen.dart';
+import '../../screens/register_screen.dart';
+
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final authState = ref.watch(authStateProvider);
+
+  return GoRouter(
+    initialLocation: '/',
+    redirect: (context, state) {
+      if (authState.isLoading) return null;
+
+      final isLoggedIn = authState.value != null;
+      final isAuthRoute =
+          state.matchedLocation == '/' || state.matchedLocation == '/register';
+
+      if (!isLoggedIn && !isAuthRoute) {
+        return '/';
+      }
+
+      if (isLoggedIn && isAuthRoute) {
+        return '/home';
+      }
+
+      return null;
+    },
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/register',
+        builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: '/home',
+        builder: (context, state) => const HomeScreen(),
+      ),
+      GoRoute(
+        path: '/detail/:id',
+        builder: (context, state) {
+          final id = state.pathParameters['id']!;
+          return DetailScreen(countryId: id);
+        },
+      ),
+      GoRoute(
+        path: '/add',
+        builder: (context, state) => const AddCountryScreen(),
+      ),
+      GoRoute(
+        path: '/edit',
+        builder: (context, state) {
+          final country = state.extra as Country;
+          return EditCountryScreen(country: country);
+        },
+      ),
+    ],
+  );
+});
+
+=== C:\Users\Diego\Documents\GitHub\TP3-FlutterListas\lista_visible\lib\entities\country.dart ===
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class Country {
+  final String id;
+  final String name;
+  final String description;
+  final String image;
+  final String capital;
+  final int poblacion;
+  final int superficie;
+
+  const Country({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.image,
+    required this.capital,
+    required this.poblacion,
+    required this.superficie,
+  });
+
+  factory Country.fromFirestore(
+    DocumentSnapshot> doc,
+  ) {
+    final data = doc.data() ?? {};
+    return Country(
+      id: doc.id,
+      name: (data['name'] ?? '') as String,
+      description: (data['description'] ?? '') as String,
+      image: (data['image'] ?? '') as String,
+      capital: (data['capital'] ?? '') as String,
+      poblacion: (data['poblacion'] as num?)?.toInt() ?? 0,
+      superficie: (data['superficie'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'name': name,
+      'description': description,
+      'image': image,
+      'capital': capital,
+      'poblacion': poblacion,
+      'superficie': superficie,
+    };
+  }
+}
+
+=== C:\Users\Diego\Documents\GitHub\TP3-FlutterListas\lista_visible\lib\providers\auth_provider.dart ===
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
+  return FirebaseAuth.instance;
+});
+
+// Escucha cambios de sesiÃ³n y actualizaciones del perfil (displayName)
+final authStateProvider = StreamProvider<User?>((ref) {
+  return ref.watch(firebaseAuthProvider).userChanges();
+});
+
+class AuthController extends Notifier<bool> {
+  @override
+  bool build() => false; // true = cargando
+
+  FirebaseAuth get _auth => ref.read(firebaseAuthProvider);
+
+  Future<String?> login(String email, String password) async {
+    state = true;
+    try {
+      await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _mapError(e.code);
+    } catch (_) {
+      return 'OcurriÃ³ un error inesperado al iniciar sesiÃ³n.';
+    } finally {
+      state = false;
+    }
+  }
+
+  Future<String?> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    state = true;
+    try {
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      await credential.user?.updateDisplayName(name);
+      await credential.user?.reload();
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _mapError(e.code);
+    } catch (_) {
+      return 'OcurriÃ³ un error inesperado al registrar la cuenta.';
+    } finally {
+      state = false;
+    }
+  }
+
+  Future<void> logout() async {
+    await _auth.signOut();
+  }
+
+  String _mapError(String code) {
+    switch (code) {
+      case 'invalid-email':
+        return 'El formato del email no es vÃ¡lido.';
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Email o contraseÃ±a incorrectos.';
+      case 'email-already-in-use':
+        return 'Ese email ya estÃ¡ registrado.';
+      case 'weak-password':
+        return 'La contraseÃ±a es demasiado dÃ©bil (mÃ­nimo 6 caracteres).';
+      case 'too-many-requests':
+        return 'Demasiados intentos. ProbÃ¡ de nuevo mÃ¡s tarde.';
+      default:
+        return 'Error de autenticaciÃ³n ($code).';
+    }
+  }
+}
+
+final authControllerProvider = NotifierProvider<AuthController, bool>(
+  AuthController.new,
+);
+
+=== C:\Users\Diego\Documents\GitHub\TP3-FlutterListas\lista_visible\lib\providers\countries_provider.dart ===
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../entities/country.dart';
+
+final firestoreProvider = Provider<FirebaseFirestore>((ref) {
+  return FirebaseFirestore.instance;
+});
+
+// Listado en tiempo real desde Cloud Firestore
+final countriesProvider = StreamProvider<List<Country>>((ref) {
+  final firestore = ref.watch(firestoreProvider);
+
+  return firestore
+      .collection('countries')
+      .orderBy('name')
+      .snapshots()
+      .map(
+        (snapshot) => snapshot.docs
+            .map((doc) => Country.fromFirestore(doc))
+            .toList(),
+      );
+});
+
+class CountriesController extends Notifier<bool> {
+  @override
+  bool build() => false; // true = guardando/eliminando
+
+  CollectionReference> get _collection =>
+      ref.read(firestoreProvider).collection('countries');
+
+  // ALTA
+  Future<void> agregarPais({
+    required String name,
+    required String description,
+    required String image,
+    required String capital,
+    required int poblacion,
+    required int superficie,
+  }) async {
+    state = true;
+    try {
+      await _collection.add({
+        'name': name,
+        'description': description,
+        'image': image,
+        'capital': capital,
+        'poblacion': poblacion,
+        'superficie': superficie,
+      });
+    } finally {
+      state = false;
+    }
+  }
+
+  // MODIFICACIÃ“N
+  Future<void> modificarPais(Country country) async {
+    state = true;
+    try {
+      await _collection.doc(country.id).update(country.toMap());
+    } finally {
+      state = false;
+    }
+  }
+
+  // BAJA
+  Future<void> eliminarPais(String id) async {
+    state = true;
+    try {
+      await _collection.doc(id).delete();
+    } finally {
+      state = false;
+    }
+  }
+}
+
+final countriesControllerProvider =
+    NotifierProvider<CountriesController, bool>(
+  CountriesController.new,
+);
+
+=== C:\Users\Diego\Documents\GitHub\TP3-FlutterListas\lista_visible\lib\screens\add_country_screen.dart ===
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../providers/countries_provider.dart';
+
+class AddCountryScreen extends ConsumerStatefulWidget {
+  const AddCountryScreen({super.key});
+
+  @override
+  ConsumerState<AddCountryScreen> createState() => _AddCountryScreenState();
+}
+
+class _AddCountryScreenState extends ConsumerState<AddCountryScreen> {
+  final nameController = TextEditingController();
+  final descriptionController = TextEditingController();
+  final imageController = TextEditingController();
+  final capitalController = TextEditingController();
+  final poblacionController = TextEditingController();
+  final superficieController = TextEditingController();
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    descriptionController.dispose();
+    imageController.dispose();
+    capitalController.dispose();
+    poblacionController.dispose();
+    superficieController.dispose();
+    super.dispose();
+  }
+
+  Future<void> agregarPais() async {
+    final name = nameController.text.trim();
+    final description = descriptionController.text.trim();
+    final image = imageController.text.trim();
+    final capital = capitalController.text.trim();
+    final poblacion = int.tryParse(poblacionController.text.trim());
+    final superficie = int.tryParse(superficieController.text.trim());
+
+    if (name.isEmpty ||
+        description.isEmpty ||
+        image.isEmpty ||
+        capital.isEmpty ||
+        poblacion == null ||
+        superficie == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('CompletÃ¡ correctamente todos los campos'),
+        ),
+      );
+      return;
+    }
+
+    try {
+      await ref.read(countriesControllerProvider.notifier).agregarPais(
+            name: name,
+            description: description,
+            image: image,
+            capital: capital,
+            poblacion: poblacion,
+            superficie: superficie,
+          );
+
+      if (mounted) {
+        context.pop();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error al guardar: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isSaving = ref.watch(countriesControllerProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Agregar paÃ­s')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            TextField(
+              controller: nameController,
+              decoration: const InputDecoration(
+                labelText: 'Nombre',
+                prefixIcon: Icon(Icons.flag),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: descriptionController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'DescripciÃ³n',
+                prefixIcon: Icon(Icons.description),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: imageController,
+              decoration: const InputDecoration(
+                labelText: 'URL de la imagen',
+                prefixIcon: Icon(Icons.image),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: capitalController,
+              decoration: const InputDecoration(
+                labelText: 'Capital',
+                prefixIcon: Icon(Icons.location_city),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: poblacionController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'PoblaciÃ³n',
+                prefixIcon: Icon(Icons.people),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: superficieController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Superficie (kmÂ²)',
+                prefixIcon: Icon(Icons.square_foot),
+              ),
+            ),
+            const SizedBox(height: 30),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: isSaving ? null : agregarPais,
+                icon: const Icon(Icons.add),
+                label: Text(isSaving ? 'Guardando...' : 'Agregar paÃ­s'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+=== C:\Users\Diego\Documents\GitHub\TP3-FlutterListas\lista_visible\lib\screens\detail_screen.dart ===
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../entities/country.dart';
+import '../providers/countries_provider.dart';
+
+class DetailScreen extends ConsumerWidget {
+  final String countryId;
+
+  const DetailScreen({
+    super.key,
+    required this.countryId,
+  });
+
+  void eliminarPais(BuildContext context, WidgetRef ref, Country country) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Eliminar paÃ­s'),
+          content: Text('Â¿QuerÃ©s eliminar ${country.name}?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(dialogContext);
+                await ref
+                    .read(countriesControllerProvider.notifier)
+                    .eliminarPais(country.id);
+                if (context.mounted) {
+                  context.pop();
+                }
+              },
+              child: const Text('Eliminar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final countriesAsync = ref.watch(countriesProvider);
+
+    return countriesAsync.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, _) => Scaffold(
+        appBar: AppBar(title: const Text('Error')),
+        body: Center(child: Text('Error: $error')),
+      ),
+      data: (countries) {
+        final matches = countries.where((c) => c.id == countryId);
+        if (matches.isEmpty) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('PaÃ­s no encontrado')),
+            body: const Center(
+              child: Text('El elemento ya no existe.'),
+            ),
+          );
+        }
+
+        final country = matches.first;
+
+        return Scaffold(
+          appBar: AppBar(title: Text(country.name)),
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                Image.network(
+                  country.image,
+                  width: double.infinity,
+                  height: 220,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) {
+                    return const SizedBox(
+                      height: 220,
+                      child: Icon(Icons.flag, size: 100),
+                    );
+                  },
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        country.name,
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'ID: ${country.id}',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        country.description,
+                        style: const TextStyle(fontSize: 18),
+                      ),
+                      const SizedBox(height: 25),
+                      Text(
+                        'Capital: ${country.capital}',
+                        style: const TextStyle(fontSize: 20),
+                      ),
+                      const SizedBox(height: 15),
+                      Text(
+                        'PoblaciÃ³n: ${country.poblacion} habitantes',
+                        style: const TextStyle(fontSize: 20),
+                      ),
+                      const SizedBox(height: 15),
+                      Text(
+                        'Superficie: ${country.superficie} kmÂ²',
+                        style: const TextStyle(fontSize: 20),
+                      ),
+                      const SizedBox(height: 30),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: () =>
+                                  context.push('/edit', extra: country),
+                              icon: const Icon(Icons.edit),
+                              label: const Text('Editar'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: () =>
+                                  eliminarPais(context, ref, country),
+                              icon: const Icon(Icons.delete),
+                              label: const Text('Eliminar'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+=== C:\Users\Diego\Documents\GitHub\TP3-FlutterListas\lista_visible\lib\screens\edit_country_screen.dart ===
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../entities/country.dart';
+import '../providers/countries_provider.dart';
+
+class EditCountryScreen extends ConsumerStatefulWidget {
+  final Country country;
+
+  const EditCountryScreen({
+    super.key,
+    required this.country,
+  });
+
+  @override
+  ConsumerState<EditCountryScreen> createState() => _EditCountryScreenState();
+}
+
+class _EditCountryScreenState extends ConsumerState<EditCountryScreen> {
+  late TextEditingController nameController;
+  late TextEditingController descriptionController;
+  late TextEditingController imageController;
+  late TextEditingController capitalController;
+  late TextEditingController poblacionController;
+  late TextEditingController superficieController;
+
+  @override
+  void initState() {
+    super.initState();
+    nameController = TextEditingController(text: widget.country.name);
+    descriptionController =
+        TextEditingController(text: widget.country.description);
+    imageController = TextEditingController(text: widget.country.image);
+    capitalController = TextEditingController(text: widget.country.capital);
+    poblacionController =
+        TextEditingController(text: widget.country.poblacion.toString());
+    superficieController =
+        TextEditingController(text: widget.country.superficie.toString());
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    descriptionController.dispose();
+    imageController.dispose();
+    capitalController.dispose();
+    poblacionController.dispose();
+    superficieController.dispose();
+    super.dispose();
+  }
+
+  Future<void> modificarPais() async {
+    final name = nameController.text.trim();
+    final description = descriptionController.text.trim();
+    final image = imageController.text.trim();
+    final capital = capitalController.text.trim();
+    final poblacion = int.tryParse(poblacionController.text.trim());
+    final superficie = int.tryParse(superficieController.text.trim());
+
+    if (name.isEmpty ||
+        description.isEmpty ||
+        image.isEmpty ||
+        capital.isEmpty ||
+        poblacion == null ||
+        superficie == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('CompletÃ¡ correctamente todos los campos'),
+        ),
+      );
+      return;
+    }
+
+    final countryModificado = Country(
+      id: widget.country.id,
+      name: name,
+      description: description,
+      image: image,
+      capital: capital,
+      poblacion: poblacion,
+      superficie: superficie,
+    );
+
+    try {
+      await ref
+          .read(countriesControllerProvider.notifier)
+          .modificarPais(countryModificado);
+
+      if (mounted) {
+        context.pop();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error al modificar: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isSaving = ref.watch(countriesControllerProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Modificar paÃ­s')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            TextField(
+              controller: nameController,
+              decoration: const InputDecoration(
+                labelText: 'Nombre',
+                prefixIcon: Icon(Icons.flag),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: descriptionController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'DescripciÃ³n',
+                prefixIcon: Icon(Icons.description),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: imageController,
+              decoration: const InputDecoration(
+                labelText: 'URL de la imagen',
+                prefixIcon: Icon(Icons.image),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: capitalController,
+              decoration: const InputDecoration(
+                labelText: 'Capital',
+                prefixIcon: Icon(Icons.location_city),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: poblacionController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'PoblaciÃ³n',
+                prefixIcon: Icon(Icons.people),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: superficieController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Superficie (kmÂ²)',
+                prefixIcon: Icon(Icons.square_foot),
+              ),
+            ),
+            const SizedBox(height: 30),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: isSaving ? null : modificarPais,
+                icon: const Icon(Icons.save),
+                label: Text(isSaving ? 'Guardando...' : 'Guardar cambios'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+=== C:\Users\Diego\Documents\GitHub\TP3-FlutterListas\lista_visible\lib\screens\home_screen.dart ===
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../providers/auth_provider.dart';
+import '../providers/countries_provider.dart';
+
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final countriesAsync = ref.watch(countriesProvider);
+    final user = ref.watch(authStateProvider).value;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('PaÃ­ses de SudamÃ©rica'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Cerrar sesiÃ³n',
+            onPressed: () async {
+              await ref.read(authControllerProvider.notifier).logout();
+            },
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => context.push('/add'),
+        child: const Icon(Icons.add),
+      ),
+      body: Column(
+        children: [
+          if (user != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(15),
+              child: Text(
+                'Bienvenido, ${user.displayName ?? user.email}',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          Expanded(
+            child: countriesAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => Center(
+                child: Text('Error al cargar paÃ­ses: $error'),
+              ),
+              data: (countries) {
+                if (countries.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'No hay paÃ­ses registrados',
+                      style: TextStyle(fontSize: 18),
+                    ),
+                  );
+                }
+
+                return ListView.builder(
+                  itemCount: countries.length,
+                  itemBuilder: (context, index) {
+                    final country = countries[index];
+
+                    return Card(
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      child: ListTile(
+                        leading: Image.network(
+                          country.image,
+                          width: 60,
+                          height: 40,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return const Icon(Icons.flag, size: 40);
+                          },
+                        ),
+                        title: Text(
+                          country.name,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Text('Capital: ${country.capital}'),
+                        trailing: const Icon(Icons.arrow_forward_ios),
+                        onTap: () => context.push('/detail/${country.id}'),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+=== C:\Users\Diego\Documents\GitHub\TP3-FlutterListas\lista_visible\lib\screens\login_screen.dart ===
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../providers/auth_provider.dart';
+
+class LoginScreen extends ConsumerStatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends ConsumerState<LoginScreen> {
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> login() async {
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('CompletÃ¡ todos los campos')),
+      );
+      return;
+    }
+
+    final error = await ref
+        .read(authControllerProvider.notifier)
+        .login(email, password);
+
+    if (!mounted) return;
+
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error)),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isLoading = ref.watch(authControllerProvider);
+
+    return Scaffold(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(25),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text(
+                'Bienvenido',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 30),
+              TextField(
+                controller: emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  prefixIcon: Icon(Icons.email),
+                ),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: passwordController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'ContraseÃ±a',
+                  prefixIcon: Icon(Icons.lock),
+                ),
+              ),
+              const SizedBox(height: 30),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: isLoading ? null : login,
+                  child: isLoading
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Ingresar'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextButton(
+                onPressed: isLoading ? null : () => context.push('/register'),
+                child: const Text('Â¿No tenÃ©s una cuenta? Registrate'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+=== C:\Users\Diego\Documents\GitHub\TP3-FlutterListas\lista_visible\lib\screens\register_screen.dart ===
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../providers/auth_provider.dart';
+
+class RegisterScreen extends ConsumerStatefulWidget {
+  const RegisterScreen({super.key});
+
+  @override
+  ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends ConsumerState<RegisterScreen> {
+  final nameController = TextEditingController();
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+  final confirmPasswordController = TextEditingController();
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  bool _isValidEmail(String email) {
+    final regex = RegExp(r'^[\w\.\-]+@([\w\-]+\.)+[\w\-]{2,4}$');
+    return regex.hasMatch(email);
+  }
+
+  Future<void> register() async {
+    final name = nameController.text.trim();
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+    final confirmPassword = confirmPasswordController.text;
+
+    if (name.isEmpty ||
+        email.isEmpty ||
+        password.isEmpty ||
+        confirmPassword.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('CompletÃ¡ todos los campos')),
+      );
+      return;
+    }
+
+    if (!_isValidEmail(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('IngresÃ¡ un email vÃ¡lido')),
+      );
+      return;
+    }
+
+    if (password.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('La contraseÃ±a debe tener al menos 6 caracteres'),
+        ),
+      );
+      return;
+    }
+
+    if (password != confirmPassword) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Las contraseÃ±as no coinciden')),
+      );
+      return;
+    }
+
+    final error = await ref.read(authControllerProvider.notifier).register(
+          name: name,
+          email: email,
+          password: password,
+        );
+
+    if (!mounted) return;
+
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error)),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isLoading = ref.watch(authControllerProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Crear cuenta'),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(25),
+        child: Column(
+          children: [
+            TextField(
+              controller: nameController,
+              decoration: const InputDecoration(
+                labelText: 'Nombre',
+                prefixIcon: Icon(Icons.person),
+              ),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: emailController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Email',
+                prefixIcon: Icon(Icons.email),
+              ),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: passwordController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'ContraseÃ±a',
+                prefixIcon: Icon(Icons.lock),
+              ),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: confirmPasswordController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Confirmar contraseÃ±a',
+                prefixIcon: Icon(Icons.lock_outline),
+              ),
+            ),
+            const SizedBox(height: 30),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: isLoading ? null : register,
+                child: isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Registrarse'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

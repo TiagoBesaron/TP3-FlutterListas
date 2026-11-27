@@ -8,48 +8,48 @@ class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  ConsumerState<LoginScreen> createState() =>
-      _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final TextEditingController emailController =
-      TextEditingController();
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
 
-  final TextEditingController passwordController =
-      TextEditingController();
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
 
-  void login() {
+  Future<void> login() async {
     final email = emailController.text.trim();
     final password = passwordController.text;
 
     if (email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Completá todos los campos'),
-        ),
+        const SnackBar(content: Text('Completá todos los campos')),
       );
       return;
     }
 
-    final correcto = ref.read(authProvider.notifier).login(
-          email,
-          password,
-        );
+    final error = await ref
+        .read(authControllerProvider.notifier)
+        .login(email, password);
 
-    if (correcto) {
-      context.go('/home');
-    } else {
+    if (!mounted) return;
+
+    if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Email o contraseña incorrectos'),
-        ),
+        SnackBar(content: Text(error)),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isLoading = ref.watch(authControllerProvider);
+
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
@@ -64,9 +64,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-
               const SizedBox(height: 30),
-
               TextField(
                 controller: emailController,
                 keyboardType: TextInputType.emailAddress,
@@ -75,9 +73,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   prefixIcon: Icon(Icons.email),
                 ),
               ),
-
               const SizedBox(height: 20),
-
               TextField(
                 controller: passwordController,
                 obscureText: true,
@@ -86,26 +82,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   prefixIcon: Icon(Icons.lock),
                 ),
               ),
-
               const SizedBox(height: 30),
-
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: login,
-                  child: const Text('Ingresar'),
+                  onPressed: isLoading ? null : login,
+                  child: isLoading
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Ingresar'),
                 ),
               ),
-
               const SizedBox(height: 10),
-
               TextButton(
-                onPressed: () {
-                  context.push('/register');
-                },
-                child: const Text(
-                  '¿No tenés una cuenta? Registrate',
-                ),
+                onPressed: isLoading ? null : () => context.push('/register'),
+                child: const Text('¿No tenés una cuenta? Registrate'),
               ),
             ],
           ),

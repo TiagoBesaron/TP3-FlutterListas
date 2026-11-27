@@ -14,12 +14,10 @@ class EditCountryScreen extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<EditCountryScreen> createState() =>
-      _EditCountryScreenState();
+  ConsumerState<EditCountryScreen> createState() => _EditCountryScreenState();
 }
 
-class _EditCountryScreenState
-    extends ConsumerState<EditCountryScreen> {
+class _EditCountryScreenState extends ConsumerState<EditCountryScreen> {
   late TextEditingController nameController;
   late TextEditingController descriptionController;
   late TextEditingController imageController;
@@ -30,46 +28,35 @@ class _EditCountryScreenState
   @override
   void initState() {
     super.initState();
-
-    nameController =
-        TextEditingController(text: widget.country.name);
-
+    nameController = TextEditingController(text: widget.country.name);
     descriptionController =
-        TextEditingController(
-          text: widget.country.description,
-        );
-
-    imageController =
-        TextEditingController(text: widget.country.image);
-
-    capitalController =
-        TextEditingController(
-          text: widget.country.capital,
-        );
-
+        TextEditingController(text: widget.country.description);
+    imageController = TextEditingController(text: widget.country.image);
+    capitalController = TextEditingController(text: widget.country.capital);
     poblacionController =
-        TextEditingController(
-          text: widget.country.poblacion.toString(),
-        );
-
+        TextEditingController(text: widget.country.poblacion.toString());
     superficieController =
-        TextEditingController(
-          text: widget.country.superficie.toString(),
-        );
+        TextEditingController(text: widget.country.superficie.toString());
   }
 
-  void modificarPais() {
+  @override
+  void dispose() {
+    nameController.dispose();
+    descriptionController.dispose();
+    imageController.dispose();
+    capitalController.dispose();
+    poblacionController.dispose();
+    superficieController.dispose();
+    super.dispose();
+  }
+
+  Future<void> modificarPais() async {
     final name = nameController.text.trim();
-    final description =
-        descriptionController.text.trim();
+    final description = descriptionController.text.trim();
     final image = imageController.text.trim();
     final capital = capitalController.text.trim();
-
-    final poblacion =
-        int.tryParse(poblacionController.text.trim());
-
-    final superficie =
-        int.tryParse(superficieController.text.trim());
+    final poblacion = int.tryParse(poblacionController.text.trim());
+    final superficie = int.tryParse(superficieController.text.trim());
 
     if (name.isEmpty ||
         description.isEmpty ||
@@ -79,12 +66,9 @@ class _EditCountryScreenState
         superficie == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Completá correctamente todos los campos',
-          ),
+          content: Text('Completá correctamente todos los campos'),
         ),
       );
-
       return;
     }
 
@@ -98,35 +82,31 @@ class _EditCountryScreenState
       superficie: superficie,
     );
 
-    ref
-        .read(countriesProvider.notifier)
-        .modificarPais(countryModificado);
+    try {
+      await ref
+          .read(countriesControllerProvider.notifier)
+          .modificarPais(countryModificado);
 
-    context.pop();
-  }
-
-  @override
-  void dispose() {
-    nameController.dispose();
-    descriptionController.dispose();
-    imageController.dispose();
-    capitalController.dispose();
-    poblacionController.dispose();
-    superficieController.dispose();
-
-    super.dispose();
+      if (mounted) {
+        context.pop();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error al modificar: $e')),
+        );
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Modificar país'),
-      ),
+    final isSaving = ref.watch(countriesControllerProvider);
 
+    return Scaffold(
+      appBar: AppBar(title: const Text('Modificar país')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
-
         child: Column(
           children: [
             TextField(
@@ -136,9 +116,7 @@ class _EditCountryScreenState
                 prefixIcon: Icon(Icons.flag),
               ),
             ),
-
             const SizedBox(height: 15),
-
             TextField(
               controller: descriptionController,
               maxLines: 3,
@@ -147,9 +125,7 @@ class _EditCountryScreenState
                 prefixIcon: Icon(Icons.description),
               ),
             ),
-
             const SizedBox(height: 15),
-
             TextField(
               controller: imageController,
               decoration: const InputDecoration(
@@ -157,9 +133,7 @@ class _EditCountryScreenState
                 prefixIcon: Icon(Icons.image),
               ),
             ),
-
             const SizedBox(height: 15),
-
             TextField(
               controller: capitalController,
               decoration: const InputDecoration(
@@ -167,9 +141,7 @@ class _EditCountryScreenState
                 prefixIcon: Icon(Icons.location_city),
               ),
             ),
-
             const SizedBox(height: 15),
-
             TextField(
               controller: poblacionController,
               keyboardType: TextInputType.number,
@@ -178,9 +150,7 @@ class _EditCountryScreenState
                 prefixIcon: Icon(Icons.people),
               ),
             ),
-
             const SizedBox(height: 15),
-
             TextField(
               controller: superficieController,
               keyboardType: TextInputType.number,
@@ -189,17 +159,13 @@ class _EditCountryScreenState
                 prefixIcon: Icon(Icons.square_foot),
               ),
             ),
-
             const SizedBox(height: 30),
-
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: modificarPais,
+                onPressed: isSaving ? null : modificarPais,
                 icon: const Icon(Icons.save),
-                label: const Text(
-                  'Guardar cambios',
-                ),
+                label: Text(isSaving ? 'Guardando...' : 'Guardar cambios'),
               ),
             ),
           ],

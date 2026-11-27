@@ -1,72 +1,86 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../entities/user.dart';
+final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
+  return FirebaseAuth.instance;
+});
 
-class AuthNotifier extends Notifier<User?> {
-  final List<User> users = [
-    User(
-      name: 'Tiago',
-      email: 'tiago@gmail.com',
-      password: 'tiago123',
-    ),
-    User(
-      name: 'Argentina',
-      email: 'arg@gmail.com',
-      password: 'argentina123',
-    ),
-  ];
+// Escucha cambios de sesión y actualizaciones del perfil (displayName)
+final authStateProvider = StreamProvider<User?>((ref) {
+  return ref.watch(firebaseAuthProvider).userChanges();
+});
 
+class AuthController extends Notifier<bool> {
   @override
-  User? build() {
-    return null;
+  bool build() => false; // true = cargando
+
+  FirebaseAuth get _auth => ref.read(firebaseAuthProvider);
+
+  Future<String?> login(String email, String password) async {
+    state = true;
+    try {
+      await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _mapError(e.code);
+    } catch (_) {
+      return 'Ocurrió un error inesperado al iniciar sesión.';
+    } finally {
+      state = false;
+    }
   }
 
-  bool login(String email, String password) {
+  Future<String?> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    state = true;
     try {
-      final user = users.firstWhere(
-        (user) =>
-            user.email == email &&
-            user.password == password,
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
       );
 
-      state = user;
-      return true;
-    } catch (e) {
-      return false;
+      await credential.user?.updateDisplayName(name);
+      await credential.user?.reload();
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _mapError(e.code);
+    } catch (_) {
+      return 'Ocurrió un error inesperado al registrar la cuenta.';
+    } finally {
+      state = false;
     }
   }
 
-  bool register(
-    String name,
-    String email,
-    String password,
-  ) {
-    final existe = users.any(
-      (user) => user.email == email,
-    );
-
-    if (existe) {
-      return false;
-    }
-
-    final nuevoUsuario = User(
-      name: name,
-      email: email,
-      password: password,
-    );
-
-    users.add(nuevoUsuario);
-    state = nuevoUsuario;
-
-    return true;
+  Future<void> logout() async {
+    await _auth.signOut();
   }
 
-  void logout() {
-    state = null;
+  String _mapError(String code) {
+    switch (code) {
+      case 'invalid-email':
+        return 'El formato del email no es válido.';
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Email o contraseña incorrectos.';
+      case 'email-already-in-use':
+        return 'Ese email ya está registrado.';
+      case 'weak-password':
+        return 'La contraseña es demasiado débil (mínimo 6 caracteres).';
+      case 'too-many-requests':
+        return 'Demasiados intentos. Probá de nuevo más tarde.';
+      default:
+        return 'Error de autenticación ($code).';
+    }
   }
 }
 
-final authProvider =
-    NotifierProvider<AuthNotifier, User?>(
-  AuthNotifier.new,
+final authControllerProvider = NotifierProvider<AuthController, bool>(
+  AuthController.new,
 );

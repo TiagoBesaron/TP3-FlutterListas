@@ -1,66 +1,68 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../entities/country.dart';
+import '../../providers/auth_provider.dart';
+import '../../screens/add_country_screen.dart';
+import '../../screens/detail_screen.dart';
+import '../../screens/edit_country_screen.dart';
+import '../../screens/home_screen.dart';
 import '../../screens/login_screen.dart';
 import '../../screens/register_screen.dart';
-import '../../screens/home_screen.dart';
-import '../../screens/detail_screen.dart';
-import '../../screens/add_country_screen.dart';
-import '../../screens/edit_country_screen.dart';
 
-import '../../entities/country.dart';
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final authState = ref.watch(authStateProvider);
 
-final appRouter = GoRouter(
-  initialLocation: '/',
+  return GoRouter(
+    initialLocation: '/',
+    redirect: (context, state) {
+      if (authState.isLoading) return null;
 
-  routes: [
-    GoRoute(
-      path: '/',
-      builder: (context, state) {
-        return const LoginScreen();
-      },
-    ),
+      final isLoggedIn = authState.value != null;
+      final isAuthRoute =
+          state.matchedLocation == '/' || state.matchedLocation == '/register';
 
-    GoRoute(
-      path: '/register',
-      builder: (context, state) {
-        return const RegisterScreen();
-      },
-    ),
+      if (!isLoggedIn && !isAuthRoute) {
+        return '/';
+      }
 
-    GoRoute(
-      path: '/home',
-      builder: (context, state) {
-        return const HomeScreen();
-      },
-    ),
+      if (isLoggedIn && isAuthRoute) {
+        return '/home';
+      }
 
-    GoRoute(
-      path: '/detail',
-      builder: (context, state) {
-        final country = state.extra as Country;
-
-        return DetailScreen(
-          country: country,
-        );
-      },
-    ),
-
-    GoRoute(
-      path: '/add',
-      builder: (context, state) {
-        return const AddCountryScreen();
-      },
-    ),
-
-    GoRoute(
-      path: '/edit',
-      builder: (context, state) {
-        final country = state.extra as Country;
-
-        return EditCountryScreen(
-          country: country,
-        );
-      },
-    ),
-  ],
-);
+      return null;
+    },
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/register',
+        builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: '/home',
+        builder: (context, state) => const HomeScreen(),
+      ),
+      GoRoute(
+        path: '/detail/:id',
+        builder: (context, state) {
+          final id = state.pathParameters['id']!;
+          return DetailScreen(countryId: id);
+        },
+      ),
+      GoRoute(
+        path: '/add',
+        builder: (context, state) => const AddCountryScreen(),
+      ),
+      GoRoute(
+        path: '/edit',
+        builder: (context, state) {
+          final country = state.extra as Country;
+          return EditCountryScreen(country: country);
+        },
+      ),
+    ],
+  );
+});

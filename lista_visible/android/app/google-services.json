@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "561893442993",
+    "project_id": "tp5-flutter-b2bd6",
+    "storage_bucket": "tp5-flutter-b2bd6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:561893442993:android:97a6193284850711dae990",
+        "android_client_info": {
+          "package_name": "tp5.flutter.besaron"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCeQy0MCQDTq6JHHUg0cQr3R3G3xrtFmY4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
